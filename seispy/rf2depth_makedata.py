@@ -6,7 +6,6 @@ class sta_part, sta_full, _RFInd
 from os.path import join, exists
 import argparse
 import sys
-import glob
 from collections import namedtuple
 from logging import Logger
 import warnings
@@ -118,19 +117,8 @@ class RFDepth():
 
         self.sta_info = Station(cpara.stalist)
         self.rfdepth = []
-        self._test_comp()
-
-    def _test_comp(self):
-        rfpath = join(self.cpara.rfpath, self.sta_info.station[0])
-        self.prime_comp = ''
-        for comp in ['R', 'Q', 'L', 'Z']:
-            if glob.glob(join(rfpath, '*{}.sac'.format(comp))):
-                self.prime_comp = comp
-                break
-        if not self.prime_comp:
-            self.log.error('No such any RF files in \'R\',' 
-                                      '\'Q\', \'L\', and \'Z\' components')
-            sys.exit(1)
+        # None selects a component per station. Allow an explicit override.
+        self.prime_comp = None
 
     def makedata(self, psphase=1):
         """Convert receiver function to depth axis
@@ -160,15 +148,17 @@ class RFDepth():
                 else:
                     velmod = self.cpara.velmod
 
-                ps_rfdepth, end_index, x_s, _ = psrf2depth(stadatar, self.cpara.depth_axis,
+                ps_rfdepth, end_index, x_s, x_p = psrf2depth(stadatar, self.cpara.depth_axis,
                             velmod=velmod, srayp=self.cpara.rayp_lib,
                            sphere=sphere, phase=psphase)
 
-                piercelat, piercelon = np.zeros_like(x_s, dtype=np.float64), np.zeros_like(x_s, dtype=np.float64)
+                # Use the receiver-side leg, as in the 3-D migration below.
+                offset = x_s if stadatar.prime_phase == 'P' else x_p
+                piercelat, piercelon = np.zeros_like(offset), np.zeros_like(offset)
 
                 for j in range(stadatar.ev_num):
                     piercelat[j], piercelon[j] = latlon_from(_sta.stla, _sta.stlo,
-                                                            stadatar.bazi[j], rad2deg(x_s[j]))
+                                                            stadatar.bazi[j], rad2deg(offset[j]))
             else:
                 ### 3d model interp
                 if self.raytracing3d:
@@ -191,6 +181,8 @@ class RFDepth():
                 ps_rfdepth, end_index = time2depth(stadatar, self.cpara.depth_axis, newtpds)
 
             self._write_rfdep(stadatar, ps_rfdepth, piercelat, piercelon, end_index)
+        if not self.rfdepth:
+            raise FileNotFoundError(f'No receiver functions found in {self.cpara.rfpath}')
         np.save(self.cpara.depthdat, self.rfdepth)
 
     def _write_rfdep(self, stadata, amp, pplat, pplon, end_index):

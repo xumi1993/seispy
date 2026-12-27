@@ -27,8 +27,9 @@ class RFStation(object):
         :type data_path: str
         :param only_r: Whether reading transverse RFs, defaults to False
         :type only_r: bool, optional
-        :param prime_comp: Prime component in RF filename. ``R`` or ``Q`` for PRF and ``L`` or ``Z`` for SRF
-        :type prime_comp: str
+        :param prime_comp: Prime component in RF filename. ``R`` or ``Q`` for PRF and ``L`` or ``Z`` for SRF.
+            Pass None to select R, Q, L or Z from the first listed event, in that order.
+        :type prime_comp: str, optional
 
         .. warning::
 
@@ -42,7 +43,6 @@ class RFStation(object):
                  'formats': ('U20', 'U20', 'f4', 'f4', 'f4', 'f4', 'f4', 'f4', 'f4', 'f4')}
         if not exists(data_path):
             return
-        self._chech_comp()
         if isfile(data_path):
             data_path = dirname(abspath(data_path))
         evt_lsts = glob.glob(join(data_path, '*finallist.dat'))
@@ -56,6 +56,15 @@ class RFStation(object):
             np.loadtxt(evt_lst, dtype=self.dtype, unpack=True, ndmin=1)
         self.rayp = skm2srad(self.rayp)
         self.ev_num = self.evla.shape[0]
+        if self.comp is None:
+            prefix = join(data_path, self.event[0] + '_' + self.phase[0] + '_')
+            for comp in ('R', 'Q', 'L', 'Z'):
+                if isfile(prefix + comp + '.sac'):
+                    self.comp = comp
+                    break
+            else:
+                raise FileNotFoundError(f'No R, Q, L or Z receiver function for {prefix}*.sac')
+        self._chech_comp()
         self._read_sample(data_path)
         self.data_prime = np.empty([self.ev_num, self.rflength])
         # self.__dict__['data{}'.format(self.comp.lower())] = np.empty([self.ev_num, self.rflength])
