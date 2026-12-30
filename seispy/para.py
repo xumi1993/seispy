@@ -222,7 +222,7 @@ class RFPara(object):
 
     @criterion.setter
     def criterion(self, value):
-        if self.phase == 'S':
+        if self.phase.endswith('S'):
             if value == '' or value is None:
                 self._criterion = None
             elif value.lower() == 'lab':
@@ -296,6 +296,7 @@ class RFPara(object):
                 else:
                     exec('pa.stainfo.{} = value'.format(key))
             sections.remove('fetch')
+        criterion = None
         for sec in sections:
             for key, value in cf.items(sec):
                 if key == 'date_begin':
@@ -312,7 +313,7 @@ class RFPara(object):
                 elif key == 'only_r':
                     pa.only_r = cf.getboolean(sec, 'only_r')
                 elif key == 'criterion':
-                    pa.criterion = value
+                    criterion = value
                 elif key == 'decon_method':
                     pa.decon_method = value
                 elif key == 'gauss':
@@ -330,4 +331,6 @@ class RFPara(object):
                         exec('pa.{} = {}'.format(key, float(value)))
                     except ValueError:
                         exec('pa.{} = value'.format(key))
+        # Criterion validation depends on both phase and component.
+        pa.criterion = criterion
         return pa
