@@ -23,9 +23,11 @@ class Harmonics():
         if bin_stack:
             val = 10
             stacked_data = self.rfsta.bin_stack(lim=[0, 360], val=val)
-            self.datar = stacked_data['data_prime']
-            self.datat = stacked_data['datat']
-            self.bazi = np.arange(0, 360, val)+val/2
+            # Bins without events are filled with zeros and must not be fitted
+            used = stacked_data['count'] > 0
+            self.datar = stacked_data['data_prime'][used]
+            self.datat = stacked_data['datat'][used]
+            self.bazi = stacked_data['bins'][used]
         else:
             self.datar = self.rfsta.data_prime
             self.datat = self.rfsta.datat
